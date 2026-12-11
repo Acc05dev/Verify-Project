@@ -65,13 +65,51 @@
         <strong id="nombre-usuario"></strong>
         <span id="rol-usuario" class="detalle"></span>
       </div>
+      <button type="button" id="boton-nueva-auditoria" class="boton-primario">+ Nueva auditoría</button>
       <button type="button" id="boton-cerrar-sesion" class="boton-secundario">Cerrar sesión</button>
     </aside>
 
     <main class="contenido">
 
-      <h2>Sesión iniciada</h2>
-      <p class="subtitulo">Aquí irá la pantalla para crear una nueva auditoría.</p>
+      <section id="vista-datos" class="vista vista-estrecha">
+        <h2>Nueva sesión de auditoría</h2>
+        <p class="subtitulo">Indica los datos de la exposición y, si quieres, añade documentos PDF de respaldo.</p>
+        <form id="formulario-sesion" class="tarjeta separada">
+          <label>Título de la exposición
+            <input type="text" id="sesion-titulo" required maxlength="200">
+          </label>
+          <label>Nombre del ponente
+            <input type="text" id="sesion-ponente" required maxlength="120">
+          </label>
+          <label>Documentos PDF de referencia (opcional, máximo 5)
+            <input type="file" id="sesion-pdfs" accept=".pdf,application/pdf" multiple>
+          </label>
+          <p class="ayuda">Sin documentos, las afirmaciones se verifican solo con fuentes públicas de internet.</p>
+          <p id="mensaje-error-datos" class="mensaje-error oculto"></p>
+          <button type="submit" class="boton-primario">Continuar a la grabación</button>
+        </form>
+      </section>
+
+      <section id="vista-grabacion" class="vista vista-estrecha oculto">
+        <h2 id="grabacion-titulo"></h2>
+        <p id="grabacion-detalles" class="subtitulo"></p>
+        <div class="tarjeta separada grabadora">
+          <span id="estado-grabacion" class="insignia">Lista para grabar</span>
+          <p id="cronometro" class="cronometro">00:00</p>
+          <div id="onda-voz" class="onda-voz">
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+            <span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <div class="botones-grabadora">
+            <button type="button" id="boton-iniciar" class="boton-primario">Iniciar grabación</button>
+            <button type="button" id="boton-pausar" class="boton-secundario oculto">Pausar</button>
+            <button type="button" id="boton-reanudar" class="boton-secundario oculto">Reanudar</button>
+            <button type="button" id="boton-finalizar" class="boton-peligro oculto">Finalizar exposición</button>
+          </div>
+          <p id="mensaje-error-grabacion" class="mensaje-error oculto"></p>
+          <p class="ayuda">El audio se queda en tu navegador. No se envía nada hasta que pulses «Finalizar exposición».</p>
+        </div>
+      </section>
 
     </main>
   </div>

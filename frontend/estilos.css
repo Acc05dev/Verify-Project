@@ -30,7 +30,16 @@ h1, h2, h3, h4 { margin: 0; }
 .oculto { display: none !important; }
 
 .subtitulo { margin: 6px 0 0; color: var(--color-texto-suave); }
+.ayuda { font-size: 13px; color: var(--color-texto-suave); }
 .detalle { display: block; font-size: 12px; color: var(--color-texto-suave); overflow-wrap: anywhere; }
+.separada { margin-top: 20px; }
+
+.tarjeta {
+  padding: 20px;
+  background: white;
+  border: 1px solid var(--color-borde);
+  border-radius: 12px;
+}
 
 /* Formularios y botones */
 label {
@@ -66,6 +75,7 @@ button:hover { filter: brightness(0.94); }
 
 .boton-primario { background: var(--color-marca); color: white; }
 .boton-secundario { background: white; color: var(--color-texto); border-color: var(--color-borde); }
+.boton-peligro { background: var(--color-rojo); color: white; }
 
 .mensaje-error {
   padding: 10px 12px;
@@ -145,3 +155,61 @@ button:hover { filter: brightness(0.94); }
 }
 
 .contenido { flex: 1; min-width: 0; padding: 32px; }
+.vista { max-width: 1100px; margin: 0 auto; }
+.vista-estrecha { max-width: 640px; }
+
+/* Grabadora */
+.grabadora { text-align: center; }
+
+.insignia {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--color-fondo);
+  color: var(--color-texto-suave);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.insignia.grabando { background: #fee2e2; color: var(--color-rojo); }
+
+.cronometro {
+  margin: 16px 0;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 56px;
+  font-weight: 700;
+}
+
+.onda-voz {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  height: 60px;
+}
+
+.onda-voz span {
+  width: 6px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--color-marca);
+  opacity: 0.35;
+}
+
+/* Las barras solo se mueven mientras se graba. Cada grupo empieza un poco más tarde para que parezca una onda */
+.onda-voz.activa span { opacity: 1; animation: latido 0.9s ease-in-out infinite; }
+.onda-voz.activa span:nth-child(2n) { animation-delay: 0.15s; }
+.onda-voz.activa span:nth-child(3n) { animation-delay: 0.3s; }
+.onda-voz.activa span:nth-child(4n) { animation-delay: 0.45s; }
+
+@keyframes latido {
+  50% { height: 50px; }
+}
+
+.botones-grabadora {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 20px 0;
+}
