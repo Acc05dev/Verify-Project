@@ -1,0 +1,147 @@
+/* Colores de la aplicación. Los del semáforo se usan en las tarjetas de resultados */
+:root {
+  --color-marca: #4f46e5;
+  --color-marca-claro: #eef2ff;
+  --color-fondo: #f1f5f9;
+  --color-texto: #0f172a;
+  --color-texto-suave: #64748b;
+  --color-borde: #e2e8f0;
+  --color-verde: #16a34a;
+  --color-verde-claro: #dcfce7;
+  --color-amarillo: #ca8a04;
+  --color-amarillo-claro: #fef9c3;
+  --color-naranja: #ea580c;
+  --color-naranja-claro: #ffedd5;
+  --color-rojo: #dc2626;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  background: var(--color-fondo);
+  color: var(--color-texto);
+}
+
+h1, h2, h3, h4 { margin: 0; }
+
+/* Con esta clase JavaScript muestra u oculta las pantallas y los botones */
+.oculto { display: none !important; }
+
+.subtitulo { margin: 6px 0 0; color: var(--color-texto-suave); }
+.detalle { display: block; font-size: 12px; color: var(--color-texto-suave); overflow-wrap: anywhere; }
+
+/* Formularios y botones */
+label {
+  display: block;
+  margin-bottom: 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+input, select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 400;
+}
+
+input:focus, select:focus { outline: 2px solid var(--color-marca); }
+
+button {
+  padding: 10px 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:hover { filter: brightness(0.94); }
+
+.boton-primario { background: var(--color-marca); color: white; }
+.boton-secundario { background: white; color: var(--color-texto); border-color: var(--color-borde); }
+
+.mensaje-error {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--color-naranja-claro);
+  color: #9a3412;
+  font-size: 14px;
+}
+
+/* Pantalla de inicio de sesión y registro */
+.pantalla-login {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.caja-login {
+  width: 100%;
+  max-width: 400px;
+  padding: 32px;
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+  text-align: center;
+}
+
+.caja-login form { margin-top: 20px; text-align: left; }
+.caja-login .boton-primario { width: 100%; }
+.logo-grande { width: 64px; }
+
+.pestanas {
+  display: flex;
+  gap: 4px;
+  margin-top: 24px;
+  padding: 4px;
+  background: var(--color-fondo);
+  border-radius: 10px;
+}
+
+.pestana { flex: 1; background: transparent; color: var(--color-texto-suave); }
+.pestana.activa { background: white; color: var(--color-texto); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+
+/* Pantalla principal: barra lateral a la izquierda y contenido a la derecha */
+.pantalla-principal { display: flex; min-height: 100vh; }
+
+.barra-lateral {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  width: 270px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  background: white;
+  border-right: 1px solid var(--color-borde);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.marca img { width: 32px; }
+
+.datos-usuario {
+  padding: 12px;
+  background: var(--color-fondo);
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.contenido { flex: 1; min-width: 0; padding: 32px; }

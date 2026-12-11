@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Verify · Auditoría de exposiciones</title>
+  <link rel="icon" href="icono_verify.svg">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+
+  <section id="pantalla-login" class="pantalla-login">
+    <div class="caja-login">
+      <img src="icono_verify.svg" alt="Logotipo de Verify" class="logo-grande">
+      <h1>Verify</h1>
+      <p class="subtitulo">Auditoría y verificación documental de exposiciones</p>
+
+      <div class="pestanas">
+        <button type="button" id="pestana-inicio" class="pestana activa">Iniciar sesión</button>
+        <button type="button" id="pestana-registro" class="pestana">Crear cuenta</button>
+      </div>
+
+      <form id="formulario-inicio">
+        <label>Correo electrónico
+          <input type="email" id="inicio-correo" required autocomplete="email">
+        </label>
+        <label>Contraseña
+          <input type="password" id="inicio-contrasena" required autocomplete="current-password">
+        </label>
+        <button type="submit" class="boton-primario">Entrar</button>
+      </form>
+
+      <form id="formulario-registro" class="oculto">
+        <label>Nombre completo
+          <input type="text" id="registro-nombre" required minlength="2" maxlength="120">
+        </label>
+        <label>Correo electrónico
+          <input type="email" id="registro-correo" required maxlength="255" autocomplete="email">
+        </label>
+        <label>Contraseña (mínimo 8 caracteres)
+          <input type="password" id="registro-contrasena" required minlength="8" maxlength="100" autocomplete="new-password">
+        </label>
+        <label>Rol
+          <select id="registro-rol">
+            <option>Estudiante</option>
+            <option>Profesor</option>
+            <option>Auditor</option>
+          </select>
+        </label>
+        <button type="submit" class="boton-primario">Crear cuenta</button>
+      </form>
+
+      <p id="mensaje-error-login" class="mensaje-error oculto"></p>
+    </div>
+  </section>
+
+  <div id="pantalla-principal" class="pantalla-principal oculto">
+
+    <aside class="barra-lateral">
+      <div class="marca">
+        <img src="icono_verify.svg" alt="">
+        <span>Verify</span>
+      </div>
+      <div class="datos-usuario">
+        <strong id="nombre-usuario"></strong>
+        <span id="rol-usuario" class="detalle"></span>
+      </div>
+      <button type="button" id="boton-cerrar-sesion" class="boton-secundario">Cerrar sesión</button>
+    </aside>
+
+    <main class="contenido">
+
+      <h2>Sesión iniciada</h2>
+      <p class="subtitulo">Aquí irá la pantalla para crear una nueva auditoría.</p>
+
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
