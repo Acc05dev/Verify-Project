@@ -1,9 +1,19 @@
 // Seguridad: todo texto que llega del servidor se pinta con textContent, nunca con innerHTML (evita XSS)
 
 const CLAVE_TOKEN = 'token_verify'
+const DURACION_MINIMA_SEGUNDOS = 3
+const TEXTOS_GRABADORA = { inactive: 'Lista para grabar', recording: 'Grabando', paused: 'En pausa' }
 
 // Estado de la aplicación: quién ha iniciado sesión y qué se está haciendo en este momento
 let usuario_actual = null
+let datos_nueva_sesion = null
+
+// Estado de la grabadora
+let grabador = null
+let flujo_microfono = null
+let fragmentos_audio = []
+let segundos_grabados = 0
+let temporizador_cronometro = null
 
 // Funciones cortas que se usan en todo el archivo
 function buscar(id) {
@@ -18,6 +28,12 @@ function mostrar(elemento, visible) {
 function mostrar_error(id_caja, mensaje) {
   buscar(id_caja).textContent = mensaje
   mostrar(buscar(id_caja), Boolean(mensaje))
+}
+
+// Convierte segundos al formato MM:SS del cronómetro
+function formatear_duracion(segundos) {
+  const minutos = Math.floor(segundos / 60)
+  return String(minutos).padStart(2, '0') + ':' + String(segundos % 60).padStart(2, '0')
 }
 
 // Todas las llamadas al servidor pasan por aquí: añade el token y convierte los errores en mensajes
@@ -47,6 +63,12 @@ async function peticion_api(metodo, ruta, cuerpo) {
   }
   if (!respuesta.ok) throw new Error(mensaje)
   return datos
+}
+
+// Solo se ve una vista a la vez: la que se pide se muestra y las demás se ocultan
+function mostrar_vista(id_vista) {
+  for (const vista of document.querySelectorAll('.vista')) mostrar(vista, vista.id === id_vista)
+  window.scrollTo(0, 0)
 }
 
 function cambiar_pestana(es_registro) {
@@ -94,13 +116,135 @@ function mostrar_pantalla_principal() {
   mostrar(buscar('pantalla-principal'), true)
   buscar('nombre-usuario').textContent = usuario_actual.nombre_completo
   buscar('rol-usuario').textContent = usuario_actual.rol_usuario + ' · ' + usuario_actual.correo_electronico
+  abrir_nueva_auditoria()
 }
 
 function cerrar_sesion() {
+  detener_microfono()
   localStorage.removeItem(CLAVE_TOKEN)
   usuario_actual = null
   mostrar(buscar('pantalla-principal'), false)
   mostrar(buscar('pantalla-login'), true)
+}
+
+// Antes de salir de la grabadora se pregunta, para no perder una grabación sin querer
+function confirmar_abandono_grabacion() {
+  const esta_grabando = grabador && grabador.state !== 'inactive'
+  if (esta_grabando && !confirm('Hay una grabación en curso y se perderá. ¿Quieres salir igualmente?')) return false
+  detener_microfono()
+  return true
+}
+
+function abrir_nueva_auditoria() {
+  if (!confirmar_abandono_grabacion()) return
+  buscar('formulario-sesion').reset()
+  mostrar_error('mensaje-error-datos', '')
+  mostrar_vista('vista-datos')
+}
+
+// Comprueba los datos del formulario y pasa a la pantalla de grabación. Aquí todavía no se envía nada
+function manejar_formulario_sesion(evento) {
+  evento.preventDefault()
+  const titulo = buscar('sesion-titulo').value.trim()
+  const ponente = buscar('sesion-ponente').value.trim()
+  const archivos_pdf = Array.from(buscar('sesion-pdfs').files)
+
+  if (!titulo || !ponente) return mostrar_error('mensaje-error-datos', 'El título y el ponente son obligatorios.')
+  if (archivos_pdf.length > 5) return mostrar_error('mensaje-error-datos', 'Puedes subir como máximo 5 documentos.')
+  for (const archivo of archivos_pdf) {
+    if (!archivo.name.toLowerCase().endsWith('.pdf')) return mostrar_error('mensaje-error-datos', archivo.name + ' no es un PDF.')
+    if (archivo.size > 25 * 1024 * 1024) return mostrar_error('mensaje-error-datos', archivo.name + ' supera los 25 MB.')
+  }
+
+  datos_nueva_sesion = { titulo, ponente, archivos_pdf }
+  const texto_documentos = archivos_pdf.map((archivo) => archivo.name).join(', ') || 'Sin documentos (verificación en internet)'
+  buscar('grabacion-titulo').textContent = titulo
+  buscar('grabacion-detalles').textContent = 'Ponente: ' + ponente + ' · ' + texto_documentos
+  segundos_grabados = 0
+  buscar('cronometro').textContent = '00:00'
+  mostrar_error('mensaje-error-grabacion', '')
+  actualizar_grabadora()
+  mostrar_vista('vista-grabacion')
+}
+
+// Muestra los botones que corresponden al estado de la grabadora: parada, grabando o en pausa
+function actualizar_grabadora() {
+  const estado = grabador ? grabador.state : 'inactive'
+  buscar('estado-grabacion').textContent = TEXTOS_GRABADORA[estado]
+  buscar('estado-grabacion').classList.toggle('grabando', estado === 'recording')
+  buscar('onda-voz').classList.toggle('activa', estado === 'recording')
+  mostrar(buscar('boton-iniciar'), estado === 'inactive')
+  mostrar(buscar('boton-pausar'), estado === 'recording')
+  mostrar(buscar('boton-reanudar'), estado === 'paused')
+  mostrar(buscar('boton-finalizar'), estado !== 'inactive')
+}
+
+async function iniciar_grabacion() {
+  mostrar(buscar('boton-iniciar'), false)
+  mostrar_error('mensaje-error-grabacion', '')
+  // El navegador pide permiso al usuario para usar el micrófono
+  try {
+    flujo_microfono = await navigator.mediaDevices.getUserMedia({ audio: true })
+  } catch {
+    actualizar_grabadora()
+    return mostrar_error('mensaje-error-grabacion', 'No se pudo usar el micrófono. Revisa los permisos del navegador.')
+  }
+
+  // MediaRecorder entrega el audio en fragmentos de 1 segundo, que se guardan en memoria
+  fragmentos_audio = []
+  grabador = new MediaRecorder(flujo_microfono)
+  grabador.ondataavailable = (evento) => fragmentos_audio.push(evento.data)
+  grabador.start(1000)
+
+  // El cronómetro solo suma mientras se está grabando: en pausa no cuenta
+  segundos_grabados = 0
+  temporizador_cronometro = setInterval(() => {
+    if (grabador.state !== 'recording') return
+    segundos_grabados++
+    buscar('cronometro').textContent = formatear_duracion(segundos_grabados)
+  }, 1000)
+  actualizar_grabadora()
+}
+
+function pausar_grabacion() {
+  grabador.pause()
+  actualizar_grabadora()
+}
+
+function reanudar_grabacion() {
+  grabador.resume()
+  actualizar_grabadora()
+}
+
+// Para la grabación y devuelve el audio completo: todos los fragmentos unidos en un solo archivo (Blob)
+function detener_grabador() {
+  const tipo_audio = grabador.mimeType
+  return new Promise((resolver) => {
+    grabador.onstop = () => resolver(new Blob(fragmentos_audio, { type: tipo_audio }))
+    grabador.stop()
+  })
+}
+
+// Apaga el micrófono y el cronómetro
+function detener_microfono() {
+  clearInterval(temporizador_cronometro)
+  if (grabador && grabador.state !== 'inactive') grabador.stop()
+  if (flujo_microfono) flujo_microfono.getTracks().forEach((pista) => pista.stop())
+  grabador = null
+  flujo_microfono = null
+}
+
+// Por ahora, al finalizar solo se detiene la grabación. El envío al servidor se añade más adelante
+async function finalizar_exposicion() {
+  if (!grabador || grabador.state === 'inactive') return
+  if (segundos_grabados < DURACION_MINIMA_SEGUNDOS) {
+    return mostrar_error('mensaje-error-grabacion', 'La grabación es demasiado corta. Graba al menos 3 segundos.')
+  }
+  const archivo_audio = await detener_grabador()
+  detener_microfono()
+  actualizar_grabadora()
+  const tamano_kb = Math.round(archivo_audio.size / 1024)
+  mostrar_error('mensaje-error-grabacion', 'Grabación terminada (' + tamano_kb + ' KB). Todavía no se envía al servidor.')
 }
 
 // Al abrir la página: si hay un token guardado, se entra directamente sin pasar por el login
@@ -119,6 +263,18 @@ buscar('pestana-inicio').addEventListener('click', () => cambiar_pestana(false))
 buscar('pestana-registro').addEventListener('click', () => cambiar_pestana(true))
 buscar('formulario-inicio').addEventListener('submit', manejar_inicio_sesion)
 buscar('formulario-registro').addEventListener('submit', manejar_registro)
-buscar('boton-cerrar-sesion').addEventListener('click', cerrar_sesion)
+buscar('boton-nueva-auditoria').addEventListener('click', abrir_nueva_auditoria)
+buscar('boton-cerrar-sesion').addEventListener('click', () => {
+  if (confirmar_abandono_grabacion()) cerrar_sesion()
+})
+buscar('formulario-sesion').addEventListener('submit', manejar_formulario_sesion)
+buscar('boton-iniciar').addEventListener('click', iniciar_grabacion)
+buscar('boton-pausar').addEventListener('click', pausar_grabacion)
+buscar('boton-reanudar').addEventListener('click', reanudar_grabacion)
+buscar('boton-finalizar').addEventListener('click', finalizar_exposicion)
+// Si se intenta cerrar la pestaña con una grabación en curso, el navegador avisa antes
+window.addEventListener('beforeunload', (evento) => {
+  if (grabador && grabador.state !== 'inactive') evento.preventDefault()
+})
 
 arrancar_aplicacion()
