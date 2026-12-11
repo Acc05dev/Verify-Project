@@ -1,16 +1,29 @@
-# Punto de entrada del servidor: crea las tablas al arrancar y define los endpoints /api/...
+# Punto de entrada del servidor: crea las tablas al arrancar, define los endpoints /api/... y sirve la página web
+from pathlib import Path
+
 import uvicorn
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from basedatos import crear_tablas, obtener_conexion_bd
 from seguridad import crear_token, encriptar_contrasena, obtener_usuario_actual, verificar_contrasena
+
+CARPETA_FRONTEND = Path(__file__).parent.parent / "frontend"
 
 
 # Al arrancar se crean las tablas (solo si todavía no existen)
 crear_tablas()
 
 aplicacion = FastAPI(title="Verify Web", description="Versión para navegador")
+
+
+# Sin esta cabecera el navegador puede seguir usando un app.js antiguo guardado en su caché
+@aplicacion.middleware("http")
+async def evitar_cache_del_navegador(peticion, siguiente_paso):
+    respuesta = await siguiente_paso(peticion)
+    respuesta.headers["Cache-Control"] = "no-cache"
+    return respuesta
 
 
 # Pydantic valida los datos antes de que lleguen al endpoint: si algo no cumple, FastAPI responde con un error 422
@@ -74,6 +87,9 @@ def iniciar_sesion(datos: DatosInicioSesion, conexion=Depends(obtener_conexion_b
 def obtener_perfil(usuario_actual=Depends(obtener_usuario_actual)):
     return usuario_actual
 
+
+# Se monta al final para que no tape las rutas /api/...
+aplicacion.mount("/", StaticFiles(directory=CARPETA_FRONTEND, html=True), name="frontend")
 
 if __name__ == "__main__":
     uvicorn.run(aplicacion, host="127.0.0.1", port=8080)
