@@ -3,6 +3,7 @@
 const CLAVE_TOKEN = 'token_verify'
 const DURACION_MINIMA_SEGUNDOS = 3
 const TEXTOS_GRABADORA = { inactive: 'Lista para grabar', recording: 'Grabando', paused: 'En pausa' }
+const TEXTOS_ESTADO_SESION = { CREADA: 'Creada', PROCESANDO: 'Procesando...', ERROR: 'No completada' }
 
 // Estado de la aplicación: quién ha iniciado sesión y qué se está haciendo en este momento
 let usuario_actual = null
@@ -30,10 +31,24 @@ function mostrar_error(id_caja, mensaje) {
   mostrar(buscar(id_caja), Boolean(mensaje))
 }
 
+function crear_elemento(etiqueta, clase, texto) {
+  const elemento = document.createElement(etiqueta)
+  elemento.className = clase
+  elemento.textContent = texto
+  return elemento
+}
+
 // Convierte segundos al formato MM:SS del cronómetro
 function formatear_duracion(segundos) {
   const minutos = Math.floor(segundos / 60)
   return String(minutos).padStart(2, '0') + ':' + String(segundos % 60).padStart(2, '0')
+}
+
+// La fecha llega de SQLite como "2026-12-11 18:30:00" y se muestra como "11/12/2026 18:30"
+function formatear_fecha(texto_fecha) {
+  const [fecha, hora] = texto_fecha.split(' ')
+  const [anio, mes, dia] = fecha.split('-')
+  return `${dia}/${mes}/${anio} ${hora.slice(0, 5)}`
 }
 
 // Todas las llamadas al servidor pasan por aquí: añade el token y convierte los errores en mensajes
@@ -138,11 +153,36 @@ function confirmar_abandono_grabacion() {
   return true
 }
 
+// Pide al servidor las sesiones del usuario y las pinta en la barra lateral
+async function cargar_historial() {
+  const lista = buscar('lista-historial')
+  try {
+    const sesiones = await peticion_api('GET', '/api/sesiones')
+    lista.replaceChildren()
+    if (sesiones.length === 0) lista.append(crear_elemento('li', 'ayuda', 'Todavía no hay auditorías.'))
+
+    for (const sesion of sesiones) {
+      const resumen = sesion.estado_sesion === 'COMPLETADA'
+        ? sesion.porcentaje_respaldo + ' % respaldado'
+        : TEXTOS_ESTADO_SESION[sesion.estado_sesion]
+      const elemento = crear_elemento('li', '')
+      elemento.append(
+        crear_elemento('span', 'historial-titulo', sesion.titulo_exposicion),
+        crear_elemento('span', 'detalle', formatear_fecha(sesion.fecha_creacion) + ' · ' + resumen)
+      )
+      lista.append(elemento)
+    }
+  } catch (error) {
+    lista.replaceChildren(crear_elemento('li', 'ayuda', error.message))
+  }
+}
+
 function abrir_nueva_auditoria() {
   if (!confirmar_abandono_grabacion()) return
   buscar('formulario-sesion').reset()
   mostrar_error('mensaje-error-datos', '')
   mostrar_vista('vista-datos')
+  cargar_historial()
 }
 
 // Comprueba los datos del formulario y pasa a la pantalla de grabación. Aquí todavía no se envía nada

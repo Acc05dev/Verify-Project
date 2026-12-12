@@ -154,6 +154,27 @@ button:hover { filter: brightness(0.94); }
   font-size: 14px;
 }
 
+/* Historial de sesiones */
+.titulo-historial {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-texto-suave);
+}
+
+.lista-historial { margin: 0; padding: 0; list-style: none; }
+.lista-historial { flex: 1; overflow-y: auto; }
+.lista-historial li { padding: 10px; border-radius: 8px; }
+
+.historial-titulo {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .contenido { flex: 1; min-width: 0; padding: 32px; }
 .vista { max-width: 1100px; margin: 0 auto; }
 .vista-estrecha { max-width: 640px; }
