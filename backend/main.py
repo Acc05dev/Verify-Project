@@ -95,6 +95,23 @@ def obtener_perfil(usuario_actual=Depends(obtener_usuario_actual)):
     return usuario_actual
 
 
+# Historial: solo las sesiones del usuario del token, de la más nueva a la más antigua
+@aplicacion.get("/api/sesiones")
+def listar_sesiones(usuario_actual=Depends(obtener_usuario_actual), conexion=Depends(obtener_conexion_bd)):
+    filas = conexion.execute(
+        "SELECT id, titulo_exposicion, porcentaje_respaldo, estado_sesion, fecha_creacion "
+        "FROM sesiones_auditoria WHERE usuario_id = ? ORDER BY id DESC",
+        (usuario_actual["id"],),
+    ).fetchall()
+    return [dict(fila) for fila in filas]
+
+
+@aplicacion.get("/api/sesiones/{sesion_id}")
+def obtener_detalle_sesion(sesion_id: int, usuario_actual=Depends(obtener_usuario_actual),
+                           conexion=Depends(obtener_conexion_bd)):
+    return leer_sesion_completa(conexion, sesion_id, usuario_actual["id"])
+
+
 # Devuelve una sesión con sus documentos y sus afirmaciones, lista para enviarla al navegador
 def leer_sesion_completa(conexion, sesion_id: int, usuario_id: int) -> dict:
     # Se filtra también por usuario_id: nadie puede ver las sesiones de otra persona
