@@ -42,7 +42,10 @@ async function peticion_api(metodo, ruta, cuerpo) {
   const token = localStorage.getItem(CLAVE_TOKEN)
   if (token) opciones.headers['Authorization'] = 'Bearer ' + token
 
-  if (cuerpo) {
+  // Los archivos se envían como FormData (el navegador pone la cabecera) y el resto de datos como JSON
+  if (cuerpo instanceof FormData) {
+    opciones.body = cuerpo
+  } else if (cuerpo) {
     opciones.headers['Content-Type'] = 'application/json'
     opciones.body = JSON.stringify(cuerpo)
   }
@@ -234,7 +237,7 @@ function detener_microfono() {
   flujo_microfono = null
 }
 
-// Por ahora, al finalizar solo se detiene la grabación. El envío al servidor se añade más adelante
+// Es el único momento en que el audio sale del navegador: se envía al servidor junto con los PDF
 async function finalizar_exposicion() {
   if (!grabador || grabador.state === 'inactive') return
   if (segundos_grabados < DURACION_MINIMA_SEGUNDOS) {
@@ -242,9 +245,27 @@ async function finalizar_exposicion() {
   }
   const archivo_audio = await detener_grabador()
   detener_microfono()
-  actualizar_grabadora()
-  const tamano_kb = Math.round(archivo_audio.size / 1024)
-  mostrar_error('mensaje-error-grabacion', 'Grabación terminada (' + tamano_kb + ' KB). Todavía no se envía al servidor.')
+
+  const formulario = new FormData()
+  formulario.append('titulo_exposicion', datos_nueva_sesion.titulo)
+  formulario.append('nombre_ponente', datos_nueva_sesion.ponente)
+  formulario.append('duracion_segundos', segundos_grabados)
+  formulario.append('archivo_audio', archivo_audio, 'grabacion')
+  for (const archivo of datos_nueva_sesion.archivos_pdf) formulario.append('documentos_pdf', archivo)
+
+  try {
+    const sesion = await peticion_api('POST', '/api/sesiones', formulario)
+    abrir_nueva_auditoria()
+    mostrar_error('mensaje-error-datos', 'La sesión «' + sesion.titulo_exposicion + '» se guardó correctamente.')
+  } catch (error) {
+    mostrar_fallo(error.message)
+  }
+}
+
+// Vuelve al formulario de nueva auditoría y muestra allí el mensaje
+function mostrar_fallo(mensaje) {
+  abrir_nueva_auditoria()
+  mostrar_error('mensaje-error-datos', mensaje)
 }
 
 // Al abrir la página: si hay un token guardado, se entra directamente sin pasar por el login
