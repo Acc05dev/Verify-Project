@@ -1,15 +1,25 @@
-# Seguridad: contraseñas encriptadas con bcrypt y sesiones con tokens JWT
+# Seguridad: contraseñas con bcrypt, tokens JWT y validación de los archivos subidos
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
 
 import bcrypt
 from fastapi import Depends, Header, HTTPException
 from jose import JWTError, jwt
+from pypdf import PdfReader
 
 from basedatos import obtener_conexion_bd
 from configuracion import CLAVE_SECRETA_JWT
 
 ALGORITMO_JWT = "HS256"
 HORAS_VALIDEZ_TOKEN = 8
+TAMANO_MAXIMO_PDF = 25 * 1024 * 1024
+TAMANO_MAXIMO_AUDIO = 100 * 1024 * 1024
+
+# Magic Bytes: los primeros 4 bytes reales de los formatos de audio que graban los navegadores
+FIRMAS_AUDIO = {
+    b"\x1a\x45\xdf\xa3": ".webm",
+    b"OggS": ".ogg",
+}
 
 
 # La contraseña nunca se guarda tal cual: se guarda su hash, que no se puede convertir de vuelta en la contraseña
@@ -52,3 +62,30 @@ def obtener_usuario_actual(cabecera_autorizacion: str = Header(default="", alias
     if usuario is None:
         raise error_no_autorizado
     return dict(usuario)
+
+
+# Comprueba que el archivo es un PDF de verdad y devuelve su número de páginas
+def validar_pdf_seguro(nombre_archivo: str, contenido: bytes) -> int:
+    if not nombre_archivo.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail=f"«{nombre_archivo}» no es un archivo PDF.")
+    if len(contenido) > TAMANO_MAXIMO_PDF:
+        raise HTTPException(status_code=400, detail=f"«{nombre_archivo}» supera el tamaño máximo de 25 MB.")
+    # Magic Bytes: no basta con la extensión, un PDF real empieza siempre por "%PDF-"
+    if not contenido.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail=f"«{nombre_archivo}» no es un PDF válido.")
+    try:
+        # Si pypdf no consigue abrirlo para contar las páginas, el archivo está dañado
+        return len(PdfReader(BytesIO(contenido)).pages)
+    except Exception:
+        raise HTTPException(status_code=400, detail=f"«{nombre_archivo}» está dañado y no se puede leer.")
+
+
+# Comprueba el audio grabado y devuelve la extensión con la que se va a guardar
+def validar_audio_seguro(contenido: bytes) -> str:
+    if len(contenido) == 0 or len(contenido) > TAMANO_MAXIMO_AUDIO:
+        raise HTTPException(status_code=400, detail="La grabación está vacía o es demasiado grande.")
+    # No se mira el nombre del archivo: solo sus primeros 4 bytes reales
+    extension = FIRMAS_AUDIO.get(contenido[:4])
+    if extension is None:
+        raise HTTPException(status_code=400, detail="Formato de audio no reconocido. Usa Chrome, Edge o Firefox.")
+    return extension
