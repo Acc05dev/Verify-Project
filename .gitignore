@@ -2,3 +2,4 @@ backend/venv/
 __pycache__/
 backend/.env
 backend/basedatos_verify_web.sqlite
+backend/archivos_subidos/
