@@ -2,11 +2,15 @@
 
 const CLAVE_TOKEN = 'token_verify'
 const DURACION_MINIMA_SEGUNDOS = 3
+const SEGUNDOS_ENTRE_CONSULTAS = 1
+const FASES = ['TRANSCRIBIENDO']
 const TEXTOS_GRABADORA = { inactive: 'Lista para grabar', recording: 'Grabando', paused: 'En pausa' }
 const TEXTOS_ESTADO_SESION = { CREADA: 'Creada', PROCESANDO: 'Procesando...', ERROR: 'No completada' }
 
 // Estado de la aplicación: quién ha iniciado sesión y qué se está haciendo en este momento
 let usuario_actual = null
+let sesion_abierta_id = null
+let temporizador_seguimiento = null
 let datos_nueva_sesion = null
 
 // Estado de la grabadora
@@ -139,6 +143,7 @@ function mostrar_pantalla_principal() {
 
 function cerrar_sesion() {
   detener_microfono()
+  dejar_de_seguir()
   localStorage.removeItem(CLAVE_TOKEN)
   usuario_actual = null
   mostrar(buscar('pantalla-principal'), false)
@@ -165,11 +170,14 @@ async function cargar_historial() {
       const resumen = sesion.estado_sesion === 'COMPLETADA'
         ? sesion.porcentaje_respaldo + ' % respaldado'
         : TEXTOS_ESTADO_SESION[sesion.estado_sesion]
-      const elemento = crear_elemento('li', '')
+      const elemento = crear_elemento('li', sesion.id === sesion_abierta_id ? 'activa' : '')
       elemento.append(
         crear_elemento('span', 'historial-titulo', sesion.titulo_exposicion),
         crear_elemento('span', 'detalle', formatear_fecha(sesion.fecha_creacion) + ' · ' + resumen)
       )
+      elemento.addEventListener('click', () => {
+        if (confirmar_abandono_grabacion()) seguir_sesion(sesion.id)
+      })
       lista.append(elemento)
     }
   } catch (error) {
@@ -179,6 +187,7 @@ async function cargar_historial() {
 
 function abrir_nueva_auditoria() {
   if (!confirmar_abandono_grabacion()) return
+  dejar_de_seguir()
   buscar('formulario-sesion').reset()
   mostrar_error('mensaje-error-datos', '')
   mostrar_vista('vista-datos')
@@ -285,6 +294,8 @@ async function finalizar_exposicion() {
   }
   const archivo_audio = await detener_grabador()
   detener_microfono()
+  pintar_fases(FASES[0])
+  mostrar_vista('vista-procesando')
 
   const formulario = new FormData()
   formulario.append('titulo_exposicion', datos_nueva_sesion.titulo)
@@ -295,17 +306,86 @@ async function finalizar_exposicion() {
 
   try {
     const sesion = await peticion_api('POST', '/api/sesiones', formulario)
-    abrir_nueva_auditoria()
-    mostrar_error('mensaje-error-datos', 'La sesión «' + sesion.titulo_exposicion + '» se guardó correctamente.')
+    cargar_historial()
+    seguir_sesion(sesion.id)
   } catch (error) {
     mostrar_fallo(error.message)
   }
+}
+
+// Pregunta al servidor cada segundo cómo va la sesión, hasta que termina bien o con error
+async function seguir_sesion(sesion_id) {
+  clearTimeout(temporizador_seguimiento)
+  sesion_abierta_id = sesion_id
+  let sesion
+  try {
+    sesion = await peticion_api('GET', '/api/sesiones/' + sesion_id)
+  } catch (error) {
+    return mostrar_fallo(error.message)
+  }
+  // Si mientras llegaba la respuesta el usuario abrió otra sesión, esta respuesta ya no interesa
+  if (sesion_abierta_id !== sesion_id) return
+
+  if (sesion.estado_sesion === 'COMPLETADA') return mostrar_resultados(sesion)
+  if (sesion.estado_sesion === 'ERROR') {
+    const motivo = sesion.mensaje_error || 'El proceso se interrumpió antes de terminar.'
+    return mostrar_fallo('La auditoría «' + sesion.titulo_exposicion + '» no se completó. ' + motivo)
+  }
+  pintar_fases(sesion.fase_actual)
+  mostrar_vista('vista-procesando')
+  temporizador_seguimiento = setTimeout(() => seguir_sesion(sesion_id), SEGUNDOS_ENTRE_CONSULTAS * 1000)
+}
+
+function dejar_de_seguir() {
+  clearTimeout(temporizador_seguimiento)
+  sesion_abierta_id = null
 }
 
 // Vuelve al formulario de nueva auditoría y muestra allí el mensaje
 function mostrar_fallo(mensaje) {
   abrir_nueva_auditoria()
   mostrar_error('mensaje-error-datos', mensaje)
+}
+
+// Marca cada fase de la lista como hecha, actual o pendiente
+function pintar_fases(fase_actual) {
+  const posicion_actual = Math.max(0, FASES.indexOf(fase_actual))
+  const elementos = buscar('lista-fases').children
+  for (let posicion = 0; posicion < elementos.length; posicion++) {
+    elementos[posicion].className = posicion < posicion_actual ? 'hecha' : posicion === posicion_actual ? 'actual' : ''
+  }
+}
+
+function mostrar_resultados(sesion) {
+  buscar('resultado-titulo').textContent = sesion.titulo_exposicion
+  buscar('resultado-detalles').textContent =
+    'Ponente: ' + sesion.nombre_ponente + ' · ' + formatear_fecha(sesion.fecha_creacion) +
+    ' · Duración: ' + formatear_duracion(sesion.duracion_segundos)
+
+  // Transcripción: cada línea llega como "[MM:SS] texto" y la marca de tiempo se pinta aparte
+  const caja_transcripcion = buscar('transcripcion')
+  caja_transcripcion.replaceChildren()
+  for (const linea of (sesion.transcripcion_completa || '').split('\n')) {
+    const fin_minuto = linea.indexOf(']')
+    const parrafo = crear_elemento('p', '', linea)
+    if (linea.startsWith('[') && fin_minuto > 0) {
+      parrafo.replaceChildren(crear_elemento('span', 'minuto', linea.slice(1, fin_minuto)), linea.slice(fin_minuto + 1))
+    }
+    caja_transcripcion.append(parrafo)
+  }
+
+  const lista_documentos = buscar('lista-documentos')
+  lista_documentos.replaceChildren()
+  if (sesion.documentos_referencia.length === 0) {
+    lista_documentos.append(crear_elemento('li', 'ayuda', 'No se aportaron documentos.'))
+  }
+  for (const documento of sesion.documentos_referencia) {
+    const detalle = documento.numero_paginas + ' pág. · ' + Math.round(documento.tamano_kb) + ' KB'
+    lista_documentos.append(crear_elemento('li', '', documento.nombre_archivo + ' — ' + detalle))
+  }
+
+  mostrar_vista('vista-resultados')
+  cargar_historial()
 }
 
 // Al abrir la página: si hay un token guardado, se entra directamente sin pasar por el login
