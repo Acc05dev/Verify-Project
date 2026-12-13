@@ -162,9 +162,11 @@ button:hover { filter: brightness(0.94); }
   color: var(--color-texto-suave);
 }
 
-.lista-historial { margin: 0; padding: 0; list-style: none; }
+.lista-historial, .lista-documentos { margin: 0; padding: 0; list-style: none; }
 .lista-historial { flex: 1; overflow-y: auto; }
-.lista-historial li { padding: 10px; border-radius: 8px; }
+.lista-historial li { padding: 10px; border-radius: 8px; cursor: pointer; }
+.lista-historial li:hover { background: var(--color-fondo); }
+.lista-historial li.activa { background: var(--color-marca-claro); }
 
 .historial-titulo {
   display: block;
@@ -180,7 +182,7 @@ button:hover { filter: brightness(0.94); }
 .vista-estrecha { max-width: 640px; }
 
 /* Grabadora */
-.grabadora { text-align: center; }
+.grabadora, .procesando { text-align: center; }
 
 .insignia {
   display: inline-block;
@@ -233,4 +235,55 @@ button:hover { filter: brightness(0.94); }
   justify-content: center;
   gap: 10px;
   margin: 20px 0;
+}
+
+/* Pantalla de progreso */
+.procesando { margin-top: 40px; padding: 40px; }
+
+.spinner {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 16px;
+  border: 5px solid var(--color-marca-claro);
+  border-top-color: var(--color-marca);
+  border-radius: 50%;
+  animation: girar 1s linear infinite;
+}
+
+@keyframes girar {
+  to { transform: rotate(360deg); }
+}
+
+.lista-fases {
+  display: inline-block;
+  margin: 16px 0 0;
+  text-align: left;
+  line-height: 2;
+  color: var(--color-texto-suave);
+}
+
+.lista-fases .actual { color: var(--color-marca); font-weight: 700; }
+.lista-fases .hecha { color: var(--color-verde); }
+
+/* Resultados */
+.cabecera-resultados {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.tarjeta h3 { margin-bottom: 12px; font-size: 15px; }
+
+.transcripcion { max-height: 480px; overflow-y: auto; font-size: 14px; line-height: 1.6; }
+.transcripcion p { margin: 0 0 8px; }
+.lista-documentos { font-size: 14px; line-height: 1.6; }
+
+.minuto {
+  margin-right: 8px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 12px;
+  color: var(--color-marca);
 }

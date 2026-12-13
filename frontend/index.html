@@ -113,6 +113,35 @@
         </div>
       </section>
 
+      <section id="vista-procesando" class="vista vista-estrecha oculto">
+        <div class="tarjeta procesando">
+          <div class="spinner"></div>
+          <h2>Procesando la exposición...</h2>
+          <ol id="lista-fases" class="lista-fases">
+            <li>Transcribiendo el audio (español + inglés)</li>
+          </ol>
+          <p class="ayuda">Puede tardar varios minutos según la duración del audio. No cierres la ventana del servidor.</p>
+        </div>
+      </section>
+
+      <section id="vista-resultados" class="vista oculto">
+        <div class="cabecera-resultados">
+          <div>
+            <h2 id="resultado-titulo"></h2>
+            <p id="resultado-detalles" class="subtitulo"></p>
+          </div>
+        </div>
+
+        <div class="tarjeta">
+          <h3>Transcripción bilingüe</h3>
+          <div id="transcripcion" class="transcripcion"></div>
+        </div>
+        <div class="tarjeta separada">
+          <h3>Documentos de la sesión</h3>
+          <ul id="lista-documentos" class="lista-documentos"></ul>
+        </div>
+      </section>
+
     </main>
   </div>
 
