@@ -1,4 +1,4 @@
-# Versiones fijadas: son exactamente las probadas
+# Versiones fijadas: son exactamente las probadas (av 18+ rompe faster-whisper 1.2.1)
 fastapi==0.146.0
 uvicorn==0.54.0
 python-multipart==0.0.32
@@ -6,3 +6,5 @@ bcrypt==5.0.0
 python-jose==3.5.0
 pypdf==6.21.1
 python-dotenv==1.2.4
+faster-whisper==1.2.1
+av==17.0.0
