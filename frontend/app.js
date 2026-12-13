@@ -3,9 +3,15 @@
 const CLAVE_TOKEN = 'token_verify'
 const DURACION_MINIMA_SEGUNDOS = 3
 const SEGUNDOS_ENTRE_CONSULTAS = 1
-const FASES = ['TRANSCRIBIENDO']
+const FASES = ['TRANSCRIBIENDO', 'EXTRAYENDO', 'AUDITANDO']
 const TEXTOS_GRABADORA = { inactive: 'Lista para grabar', recording: 'Grabando', paused: 'En pausa' }
 const TEXTOS_ESTADO_SESION = { CREADA: 'Creada', PROCESANDO: 'Procesando...', ERROR: 'No completada' }
+const ETIQUETAS_SEMAFORO = {
+  VERDE: 'Respaldado por la fuente',
+  AMARILLO: 'Sin referencias localizadas',
+  NARANJA: 'Discrepancia detectada',
+}
+const NOMBRES_FILTROS = { TODAS: 'Todas', VERDE: 'Verdes', AMARILLO: 'Amarillas', NARANJA: 'Naranjas' }
 
 // Estado de la aplicación: quién ha iniciado sesión y qué se está haciendo en este momento
 let usuario_actual = null
@@ -53,6 +59,10 @@ function formatear_fecha(texto_fecha) {
   const [fecha, hora] = texto_fecha.split(' ')
   const [anio, mes, dia] = fecha.split('-')
   return `${dia}/${mes}/${anio} ${hora.slice(0, 5)}`
+}
+
+function es_url_segura(url) {
+  return typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))
 }
 
 // Todas las llamadas al servidor pasan por aquí: añade el token y convierte los errores en mensajes
@@ -357,10 +367,24 @@ function pintar_fases(fase_actual) {
 }
 
 function mostrar_resultados(sesion) {
+  const afirmaciones = sesion.afirmaciones_auditadas
+  const contar_color = (color) => afirmaciones.filter((afirmacion) => afirmacion.color_semaforo === color).length
+
   buscar('resultado-titulo').textContent = sesion.titulo_exposicion
   buscar('resultado-detalles').textContent =
     'Ponente: ' + sesion.nombre_ponente + ' · ' + formatear_fecha(sesion.fecha_creacion) +
     ' · Duración: ' + formatear_duracion(sesion.duracion_segundos)
+
+  // Tarjetas de métricas y número de afirmaciones en cada filtro
+  buscar('metrica-total').textContent = afirmaciones.length
+  buscar('metrica-porcentaje').textContent = sesion.porcentaje_respaldo + ' %'
+  buscar('metrica-amarillas').textContent = contar_color('AMARILLO')
+  buscar('metrica-naranjas').textContent = contar_color('NARANJA')
+  for (const boton of document.querySelectorAll('.filtro')) {
+    const color = boton.dataset.color
+    const cantidad = color === 'TODAS' ? afirmaciones.length : contar_color(color)
+    boton.textContent = NOMBRES_FILTROS[color] + ' (' + cantidad + ')'
+  }
 
   // Transcripción: cada línea llega como "[MM:SS] texto" y la marca de tiempo se pinta aparte
   const caja_transcripcion = buscar('transcripcion')
@@ -377,15 +401,62 @@ function mostrar_resultados(sesion) {
   const lista_documentos = buscar('lista-documentos')
   lista_documentos.replaceChildren()
   if (sesion.documentos_referencia.length === 0) {
-    lista_documentos.append(crear_elemento('li', 'ayuda', 'No se aportaron documentos.'))
+    lista_documentos.append(crear_elemento('li', 'ayuda', 'No se aportaron documentos: se verificó solo con fuentes de internet.'))
   }
   for (const documento of sesion.documentos_referencia) {
     const detalle = documento.numero_paginas + ' pág. · ' + Math.round(documento.tamano_kb) + ' KB'
     lista_documentos.append(crear_elemento('li', '', documento.nombre_archivo + ' — ' + detalle))
   }
 
+  const lista_tarjetas = buscar('lista-tarjetas')
+  lista_tarjetas.replaceChildren(...afirmaciones.map(crear_tarjeta_afirmacion))
+  if (afirmaciones.length === 0) {
+    lista_tarjetas.append(crear_elemento('p', 'tarjeta ayuda', 'No se detectaron afirmaciones verificables en esta exposición.'))
+  }
+
+  aplicar_filtro('TODAS')
   mostrar_vista('vista-resultados')
   cargar_historial()
+}
+
+// Crea la tarjeta de una afirmación copiando la plantilla <template> del HTML y rellenando sus textos
+function crear_tarjeta_afirmacion(afirmacion) {
+  const tarjeta = buscar('plantilla-tarjeta').content.firstElementChild.cloneNode(true)
+  // Escribe un texto en una parte de la tarjeta. Si no hay texto, esa parte se oculta
+  const escribir = (selector, texto) => {
+    tarjeta.querySelector(selector).textContent = texto
+    mostrar(tarjeta.querySelector(selector), Boolean(texto))
+  }
+
+  let texto_documento = ''
+  if (afirmacion.origen_fuente === 'DOCUMENTO_PDF') {
+    texto_documento = 'Encontrado en ' + (afirmacion.nombre_documento_citado || 'el documento aportado')
+    if (afirmacion.pagina_pdf) texto_documento += ' - Página ' + afirmacion.pagina_pdf
+  }
+  // El enlace se comprueba otra vez aquí, aunque el servidor ya lo haya validado
+  const enlace_web = es_url_segura(afirmacion.enlace_web_url) ? afirmacion.enlace_web_url : ''
+
+  tarjeta.dataset.color = afirmacion.color_semaforo
+  escribir('.etiqueta-semaforo', ETIQUETAS_SEMAFORO[afirmacion.color_semaforo])
+  escribir('.minuto', afirmacion.minuto_aproximado)
+  escribir('.frase-ponente', '“' + afirmacion.frase_ponente + '”')
+  escribir('.titulo-resultado', afirmacion.titulo_resultado)
+  escribir('.explicacion', afirmacion.explicacion_auditoria)
+  escribir('.cita', afirmacion.cita_textual)
+  escribir('.fuente-documento', texto_documento)
+  escribir('.fuente-web', enlace_web && 'Fuente web: ' + enlace_web)
+  if (enlace_web) tarjeta.querySelector('.fuente-web').href = enlace_web
+  return tarjeta
+}
+
+// Deja visibles solo las tarjetas del color elegido
+function aplicar_filtro(color) {
+  for (const boton of document.querySelectorAll('.filtro')) {
+    boton.classList.toggle('activo', boton.dataset.color === color)
+  }
+  for (const tarjeta of document.querySelectorAll('.tarjeta-afirmacion')) {
+    mostrar(tarjeta, color === 'TODAS' || tarjeta.dataset.color === color)
+  }
 }
 
 // Al abrir la página: si hay un token guardado, se entra directamente sin pasar por el login
@@ -413,6 +484,9 @@ buscar('boton-iniciar').addEventListener('click', iniciar_grabacion)
 buscar('boton-pausar').addEventListener('click', pausar_grabacion)
 buscar('boton-reanudar').addEventListener('click', reanudar_grabacion)
 buscar('boton-finalizar').addEventListener('click', finalizar_exposicion)
+for (const boton of document.querySelectorAll('.filtro')) {
+  boton.addEventListener('click', () => aplicar_filtro(boton.dataset.color))
+}
 // Si se intenta cerrar la pestaña con una grabación en curso, el navegador avisa antes
 window.addEventListener('beforeunload', (evento) => {
   if (grabador && grabador.state !== 'inactive') evento.preventDefault()

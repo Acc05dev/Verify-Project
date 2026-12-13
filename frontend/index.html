@@ -116,9 +116,11 @@
       <section id="vista-procesando" class="vista vista-estrecha oculto">
         <div class="tarjeta procesando">
           <div class="spinner"></div>
-          <h2>Procesando la exposición...</h2>
+          <h2>Auditando la exposición...</h2>
           <ol id="lista-fases" class="lista-fases">
             <li>Transcribiendo el audio (español + inglés)</li>
+            <li>Extrayendo las afirmaciones verificables</li>
+            <li>Contrastando con los PDF e internet</li>
           </ol>
           <p class="ayuda">Puede tardar varios minutos según la duración del audio. No cierres la ventana del servidor.</p>
         </div>
@@ -132,18 +134,52 @@
           </div>
         </div>
 
-        <div class="tarjeta">
-          <h3>Transcripción bilingüe</h3>
-          <div id="transcripcion" class="transcripcion"></div>
+        <div class="metricas">
+          <div class="tarjeta metrica"><span>Afirmaciones analizadas</span><strong id="metrica-total">0</strong></div>
+          <div class="tarjeta metrica metrica-verde"><span>% Respaldadas</span><strong id="metrica-porcentaje">0 %</strong></div>
+          <div class="tarjeta metrica metrica-amarillo"><span>Sin referencias</span><strong id="metrica-amarillas">0</strong></div>
+          <div class="tarjeta metrica metrica-naranja"><span>Discrepancias</span><strong id="metrica-naranjas">0</strong></div>
         </div>
-        <div class="tarjeta separada">
-          <h3>Documentos de la sesión</h3>
-          <ul id="lista-documentos" class="lista-documentos"></ul>
+
+        <div class="filtros">
+          <button type="button" class="filtro activo" data-color="TODAS">Todas</button>
+          <button type="button" class="filtro" data-color="VERDE">Verdes</button>
+          <button type="button" class="filtro" data-color="AMARILLO">Amarillas</button>
+          <button type="button" class="filtro" data-color="NARANJA">Naranjas</button>
+        </div>
+
+        <div class="vista-dividida">
+          <div>
+            <div class="tarjeta">
+              <h3>Transcripción bilingüe</h3>
+              <div id="transcripcion" class="transcripcion"></div>
+            </div>
+            <div class="tarjeta separada">
+              <h3>Documentos de la sesión</h3>
+              <ul id="lista-documentos" class="lista-documentos"></ul>
+            </div>
+          </div>
+          <div id="lista-tarjetas" class="lista-tarjetas"></div>
         </div>
       </section>
 
     </main>
   </div>
+
+  <template id="plantilla-tarjeta">
+    <article class="tarjeta tarjeta-afirmacion">
+      <div class="cabecera-tarjeta">
+        <span class="insignia etiqueta-semaforo"></span>
+        <span class="minuto"></span>
+      </div>
+      <p class="frase-ponente"></p>
+      <h4 class="titulo-resultado"></h4>
+      <p class="explicacion"></p>
+      <blockquote class="cita"></blockquote>
+      <p class="fuente fuente-documento"></p>
+      <a class="fuente fuente-web" target="_blank" rel="noopener noreferrer"></a>
+    </article>
+  </template>
 
   <script src="app.js"></script>
 </body>
