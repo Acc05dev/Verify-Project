@@ -3,11 +3,12 @@ import uuid
 from pathlib import Path
 
 import uvicorn
-from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from basedatos import crear_tablas, obtener_conexion_bd
+from basedatos import abrir_conexion, crear_tablas, obtener_conexion_bd
+from procesador import procesar_sesion, progreso_sesiones
 from seguridad import (crear_token, encriptar_contrasena, obtener_usuario_actual, validar_audio_seguro,
                        validar_pdf_seguro, verificar_contrasena)
 
@@ -18,9 +19,19 @@ MAXIMO_PDFS_POR_SESION = 5
 TAMANO_MAXIMO_TOTAL_PDFS = 20 * 1024 * 1024
 
 
+# Si el servidor se cerró en mitad de una auditoría, esa sesión se quedó en PROCESANDO para siempre.
+# Por eso al arrancar se marcan como ERROR, para que el usuario sepa que tiene que repetirlas
+def marcar_sesiones_interrumpidas():
+    conexion = abrir_conexion()
+    conexion.execute("UPDATE sesiones_auditoria SET estado_sesion = 'ERROR' WHERE estado_sesion = 'PROCESANDO'")
+    conexion.commit()
+    conexion.close()
+
+
 # Al arrancar se crean las tablas (solo si todavía no existen)
 crear_tablas()
 CARPETA_ARCHIVOS.mkdir(exist_ok=True)
+marcar_sesiones_interrumpidas()
 
 aplicacion = FastAPI(title="Verify Web", description="Versión para navegador")
 
@@ -128,18 +139,24 @@ def leer_sesion_completa(conexion, sesion_id: int, usuario_id: int) -> dict:
     afirmaciones = conexion.execute(
         "SELECT * FROM afirmaciones_auditadas WHERE sesion_id = ? ORDER BY id", (sesion_id,)
     ).fetchall()
+    # La fase actual no está en la base de datos: el procesador la guarda en memoria mientras trabaja
+    progreso = progreso_sesiones.get(sesion_id, {})
 
     resultado = dict(sesion)
     # La ruta del audio en el disco del servidor no se envía al navegador
     resultado.pop("ruta_archivo_audio")
     resultado["documentos_referencia"] = [dict(fila) for fila in documentos]
     resultado["afirmaciones_auditadas"] = [dict(fila) for fila in afirmaciones]
+    resultado["fase_actual"] = progreso.get("fase_actual")
+    resultado["mensaje_error"] = progreso.get("mensaje_error")
     return resultado
 
 
-# Recibe la grabación y los PDF cuando el usuario finaliza la exposición
-@aplicacion.post("/api/sesiones", status_code=201)
-def finalizar_exposicion(titulo_exposicion: str = Form(min_length=1, max_length=200),
+# Recibe la grabación y los PDF cuando el usuario finaliza la exposición.
+# Responde 202 (aceptado) al momento y la auditoría sigue trabajando en segundo plano
+@aplicacion.post("/api/sesiones", status_code=202)
+def finalizar_exposicion(tareas_segundo_plano: BackgroundTasks,
+                         titulo_exposicion: str = Form(min_length=1, max_length=200),
                          nombre_ponente: str = Form(min_length=1, max_length=120),
                          duracion_segundos: int = Form(ge=0, le=6 * 60 * 60),
                          archivo_audio: UploadFile = File(),
@@ -168,7 +185,7 @@ def finalizar_exposicion(titulo_exposicion: str = Form(min_length=1, max_length=
 
     cursor = conexion.execute(
         "INSERT INTO sesiones_auditoria (usuario_id, titulo_exposicion, nombre_ponente, duracion_segundos, "
-        "ruta_archivo_audio, estado_sesion) VALUES (?, ?, ?, ?, ?, 'CREADA')",
+        "ruta_archivo_audio, estado_sesion) VALUES (?, ?, ?, ?, ?, 'PROCESANDO')",
         (usuario_actual["id"], titulo_exposicion.strip(), nombre_ponente.strip(), duracion_segundos, str(ruta_audio)),
     )
     sesion_id = cursor.lastrowid
@@ -184,6 +201,7 @@ def finalizar_exposicion(titulo_exposicion: str = Form(min_length=1, max_length=
         )
     conexion.commit()
 
+    tareas_segundo_plano.add_task(procesar_sesion, sesion_id)
     return leer_sesion_completa(conexion, sesion_id, usuario_actual["id"])
 
 
