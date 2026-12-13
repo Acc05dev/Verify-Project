@@ -1,4 +1,4 @@
-# Seguridad: contraseñas con bcrypt, tokens JWT y validación de los archivos subidos
+# Seguridad: contraseñas con bcrypt, tokens JWT, validación de los archivos subidos y de las URLs
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 
@@ -89,3 +89,10 @@ def validar_audio_seguro(contenido: bytes) -> str:
     if extension is None:
         raise HTTPException(status_code=400, detail="Formato de audio no reconocido. Usa Chrome, Edge o Firefox.")
     return extension
+
+
+# Solo se aceptan enlaces http y https: así nunca llega a la página un enlace de tipo javascript: o file:
+def sanitizar_url_segura(url: str | None) -> str | None:
+    if url and url.strip().lower().startswith(("https://", "http://")):
+        return url.strip()
+    return None
