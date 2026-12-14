@@ -459,6 +459,12 @@ function aplicar_filtro(color) {
   }
 }
 
+// El acta se exporta con la impresión del navegador, que permite "Guardar como PDF"
+function exportar_acta() {
+  aplicar_filtro('TODAS')
+  window.print()
+}
+
 // Al abrir la página: si hay un token guardado, se entra directamente sin pasar por el login
 async function arrancar_aplicacion() {
   if (!localStorage.getItem(CLAVE_TOKEN)) return
@@ -484,6 +490,7 @@ buscar('boton-iniciar').addEventListener('click', iniciar_grabacion)
 buscar('boton-pausar').addEventListener('click', pausar_grabacion)
 buscar('boton-reanudar').addEventListener('click', reanudar_grabacion)
 buscar('boton-finalizar').addEventListener('click', finalizar_exposicion)
+buscar('boton-exportar').addEventListener('click', exportar_acta)
 for (const boton of document.querySelectorAll('.filtro')) {
   boton.addEventListener('click', () => aplicar_filtro(boton.dataset.color))
 }
